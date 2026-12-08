@@ -1,6 +1,9 @@
 [build]
   publish = "."
   functions = "netlify/functions"
+  # La pantalla de la app vive en GitHub Pages. Netlify solo vuelve a
+  # publicar si cambian los avisos (así no gastas créditos de más).
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- netlify/ netlify.toml package.json"
 
 # Revisa cada 5 minutos, de 2:00 pm a 11:55 pm hora de México, si toca mandar un aviso.
 # (Netlify usa hora UTC: 20-23 y 0-5 UTC = 14-23 h en la Ciudad de México).

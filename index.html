@@ -6,9 +6,9 @@
 <title>Enfoque</title>
 <meta name="description" content="Tu agenda que se acomoda sola.">
 <meta name="theme-color" content="#0e0e0e">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
@@ -258,7 +258,7 @@ body[data-v=login] .top .wrap>div:last-child{display:none}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="/firebase-config.js"></script>
+<script src="firebase-config.js"></script>
 <script>
 {
 const PLANTILLA={"v":1,"ajustes":{"inicio":1080,"b1":90,"descanso":15,"b2":75,"cierre":15},"proyectos":[{"id":"uni","nombre":"Universidad","detalle":"Licenciaturas, universidades y mi futuro como universitario","color":0,"pasos":[{"id":"u1","t":"Haz una lista de 3 a 5 licenciaturas que te interesen y anota por qué cada una.","f":null},{"id":"u2","t":"Investiga qué universidades ofrecen esas carreras: ubicación, costo, modalidad y requisitos.","f":null},{"id":"u3","t":"Revisa convocatorias y fechas de examen de admisión; elige tu top 3.","f":null},{"id":"u4","t":"Compara tu top 3: plan de estudios, horarios y si te deja seguir con tus negocios.","f":null},{"id":"u5","t":"Junta la lista de documentos que te piden y revisa cuáles ya tienes.","f":null},{"id":"u6","t":"Anota en tu calendario las fechas clave: registro, pago y examen.","f":null},{"id":"u7","t":"Consigue la guía de estudio del examen y arma un plan para repasar.","f":null}],"ideas":["Hacer un test vocacional","Revisar si hay becas","Preguntarle a alguien que ya estudie esa carrera","Ver qué tan lejos queda cada universidad"]},{"id":"cryvox","nombre":"Cryvox","detalle":"Aspectos a mejorar de la tienda","color":1,"pasos":[{"id":"c1","t":"Escribe la lista de aspectos a mejorar de Cryvox y elige los 2 más importantes.","f":null,"lista":"aspectos"},{"id":"c2","t":"Trabaja en el aspecto a mejorar #1.","f":null,"gen":true},{"id":"c3","t":"Trabaja en el aspecto a mejorar #2.","f":null,"gen":true}],"ideas":["Campaña de regreso a clases","Catálogo actualizado con precios","Llevar un inventario sencillo","Paquetes: audífonos + cargador","Más contenido en Instagram"]},{"id":"royal","nombre":"Royal","detalle":"Aspectos a mejorar","color":2,"pasos":[{"id":"r1","t":"Escribe la lista de aspectos a mejorar de Royal y elige el principal.","f":null,"lista":"aspectos"},{"id":"r2","t":"Avanza en la mejora principal.","f":null,"gen":true}],"ideas":["Conseguir el primer negocio afiliado","Reclutar al primer repartidor","Dejar listo el cobro con tarjeta","Propuesta de asociación a Mandaditos","Publicar en Facebook e Instagram"]},{"id":"clicka","nombre":"Clicka","detalle":"Aspectos a mejorar","color":3,"pasos":[{"id":"k1","t":"Haz la lista de aspectos a mejorar de Clicka y elige el más urgente.","f":null,"lista":"aspectos"},{"id":"k2","t":"Avanza en el aspecto más urgente.","f":null,"gen":true}],"ideas":["Grabar los reels de la semana","Demo para un negocio de la zona","Escribirle a 5 negocios locales","Ofrecer el alta en Google Maps","Anuncio del simulador y la calculadora"]},{"id":"estudiantes","nombre":"Página para estudiantes","detalle":"Fundamentar la idea","color":4,"pasos":[{"id":"e1","t":"Define el problema que resuelve, a quién va dirigida y sus 3 funciones clave.","f":null},{"id":"e2","t":"Pregúntale a 5 estudiantes qué les serviría y anota lo que respondan.","f":null},{"id":"e3","t":"Busca qué páginas parecidas ya existen y qué harías diferente.","f":null},{"id":"e4","t":"Define cómo ganaría dinero.","f":null},{"id":"e5","t":"Resume la idea en una página: problema, solución, público, dinero y siguiente paso.","f":null}],"ideas":["Ponerle nombre","Boceto en papel de la pantalla principal","Encuesta rápida en Instagram"]},{"id":"madres","nombre":"Red social para madres primerizas","detalle":"Fundamentar la idea","color":5,"pasos":[{"id":"m1","t":"Define el problema, el público y qué la haría diferente a los grupos de Facebook.","f":null},{"id":"m2","t":"Platica con 3 a 5 mamás primerizas y anota qué necesitan.","f":null},{"id":"m3","t":"Revisa qué apps y grupos ya existen y qué les falta.","f":null},{"id":"m4","t":"Define las 3 funciones de la primera versión.","f":null},{"id":"m5","t":"Define cómo ganaría dinero.","f":null},{"id":"m6","t":"Resume la idea en una página: problema, solución, público, dinero y siguiente paso.","f":null}],"ideas":["Ponerle nombre","Boceto de la pantalla principal","Cómo cuidar la privacidad de las usuarias"]}],"plan":{"firma":"uni,cryvox,royal,clicka,estudiantes,madres","dias":[["uni","cryvox"],["uni","royal"],["cryvox","clicka"],["uni","royal"],["estudiantes","madres"]]},"actualizado":0};
@@ -536,6 +536,7 @@ async function olvide(){const c=(($('#l-correo')||{}).value||loginCorreo).trim()
 function salir(){if(auth)auth.signOut().catch(()=>{})}
 
 /* Avisos (push), como en Royal */
+const FUNCIONES=/netlify\.app$/.test(location.hostname)?'':'https://enfoqueorganization.netlify.app';
 const pushSoportado=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function bytesClave(b64){const p='='.repeat((4-b64.length%4)%4),raw=atob((b64+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 async function huella(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24)}
@@ -552,12 +553,12 @@ async function activarPush(){
   if(perm!=='granted'){pushEstado=perm==='denied'?'bloqueado':'inactivo';render();toast(perm==='denied'?'Los avisos quedaron bloqueados; en Prioridades te digo cómo activarlos.':'No se activaron los avisos.');return}
   try{const reg=await registro();let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytesClave(VAPID_PUBLIC)});
     await guardarSub(sub);pushEstado='activo';render();toast('Listo: te aviso 5 minutos antes de cada bloque.');
-    reg.showNotification('Enfoque',{body:'Así te van a llegar tus avisos.',icon:'/icons/icon-192.png',badge:'/icons/badge-96.png',tag:'enfoque-bienvenida'}).catch(()=>{})}
+    reg.showNotification('Enfoque',{body:'Así te van a llegar tus avisos.',icon:'icons/icon-192.png',badge:'icons/badge-96.png',tag:'enfoque-bienvenida'}).catch(()=>{})}
   catch(e){toast('No se pudieron activar los avisos en este dispositivo.')}}
 async function desactivarPush(){try{const reg=await registro(),sub=await reg.pushManager.getSubscription();if(sub){await rtdb.ref(ruta('push/'+await huella(sub.endpoint))).remove().catch(()=>{});await sub.unsubscribe()}}catch(e){}pushEstado='inactivo';render();toast('Desactivé los avisos en este dispositivo.')}
 async function probarPush(){try{const reg=await registro(),sub=await reg.pushManager.getSubscription();if(!sub){pushEstado='inactivo';render();return}
   toast('Mandando un aviso de prueba…');
-  const r=await fetch('/.netlify/functions/probar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint})});
+  const r=await fetch(FUNCIONES+'/.netlify/functions/probar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint})});
   const j=await r.json().catch(()=>({}));toast(r.ok?'Listo: en unos segundos te llega el aviso de prueba.':(j.error||'El servidor de avisos no respondió.'))}
   catch(e){toast('No pude hablar con el servidor de avisos. Revisa tu conexión.')}}
 function instalar(){if(!instalarEvt)return;const ev=instalarEvt;ev.prompt();ev.userChoice.finally(()=>{instalarEvt=null;render()})}
@@ -743,7 +744,7 @@ function tic(){if(uid&&E){const k=semanaDe(new Date());if(k!==semKey){if(modo===
 setInterval(tic,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tic()});
 if(SR)document.body.classList.add('con-mic');
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').then(r=>{swReg=r}).catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{});
 const q=new URLSearchParams(location.search);if(q.has('abrir')){const v=q.get('abrir');if(VISTAS.includes(v))vista=v;try{history.replaceState(null,'',location.pathname+(vista!=='hoy'?'#'+vista:''))}catch(e){}}
 render();
 iniciar();

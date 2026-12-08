@@ -4,7 +4,11 @@
 const webpush = require("web-push");
 
 const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || "BCKqY56sOq6npOcLig9WgRv9q4AKrrkJ1V42QKDSzZRcSBMAh92stImRsXP14PSYDEotPvq839klwozm3Eez67w";
-const respuesta = (statusCode, obj) => ({ statusCode, headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj) });
+// La app vive en GitHub Pages; solo esas direcciones pueden pedir la prueba.
+const ORIGENES = ["https://cris533-b.github.io", "https://enfoqueorganization.netlify.app"];
+let origen = ORIGENES[0];
+const cors = () => ({ "Access-Control-Allow-Origin": origen, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" });
+const respuesta = (statusCode, obj) => ({ statusCode, headers: Object.assign({ "Content-Type": "application/json" }, cors()), body: JSON.stringify(obj) });
 function base() { return String(process.env.FIREBASE_DB_URL || "").replace(/\/+$/, ""); }
 async function fb(path, method, body, extra) {
   const res = await fetch(base() + "/" + path + ".json?auth=" + encodeURIComponent(process.env.FIREBASE_SECRET) + (extra || ""), {
@@ -17,7 +21,10 @@ async function fb(path, method, body, extra) {
 }
 
 exports.handler = async (event) => {
-  if (event.httpMethod !== "POST") return { statusCode: 405, body: "Method Not Allowed" };
+  const o = (event.headers && (event.headers.origin || event.headers.Origin)) || "";
+  origen = ORIGENES.includes(o) ? o : ORIGENES[0];
+  if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers: cors(), body: "" };
+  if (event.httpMethod !== "POST") return { statusCode: 405, headers: cors(), body: "Method Not Allowed" };
   if (!process.env.FIREBASE_DB_URL || !process.env.FIREBASE_SECRET || !process.env.VAPID_PRIVATE_KEY) {
     return respuesta(500, { error: "Faltan variables en Netlify (FIREBASE_DB_URL, FIREBASE_SECRET o VAPID_PRIVATE_KEY)." });
   }
