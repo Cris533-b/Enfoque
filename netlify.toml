@@ -1,0 +1,13 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+# Revisa cada 5 minutos, de 2:00 pm a 11:55 pm hora de México, si toca mandar un aviso.
+# (Netlify usa hora UTC: 20-23 y 0-5 UTC = 14-23 h en la Ciudad de México).
+[functions."avisos"]
+  schedule = "*/5 0-5,20-23 * * *"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

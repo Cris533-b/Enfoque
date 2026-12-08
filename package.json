@@ -1,0 +1,9 @@
+{
+  "name": "enfoque",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Enfoque: agenda que se acomoda sola, con avisos push",
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}
