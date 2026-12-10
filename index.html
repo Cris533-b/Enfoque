@@ -204,6 +204,9 @@ select{min-height:48px;border-radius:12px;border:1.5px solid var(--line);backgro
 .extras .btn{min-height:44px;font-size:15px}
 .aviso-card{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--pan);border-radius:16px;padding:14px 16px;margin-bottom:18px}
 .aviso-card p{margin:0;font-weight:600}
+.extra-cel{display:flex;flex-direction:column;gap:6px}
+.opciones{display:flex;flex-direction:column;gap:8px;margin:16px 0 6px}
+.opciones .btn{justify-content:flex-start;text-align:left;border-left:5px solid var(--c)}
 .libre-cel{border:1.5px dashed var(--line);border-radius:12px;padding:10px 11px;min-height:92px;color:var(--mut);display:flex;flex-direction:column;gap:2px;font-size:13px}
 .libre-cel b{font-size:15px}
 .pesada{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--pan)}
@@ -299,8 +302,11 @@ const fechaCorta=k=>{const d=deClave(k);return d.getDate()+' de '+MES[d.getMonth
 const hace=f=>{const d=-diasHasta(f);return d<=0?'Hoy':d===1?'Ayer':'Hace '+d+' días'};
 const ruta=p=>'enfoque/'+uid+'/'+p;
 function hora(min){let h=Math.floor(min/60)%24;const m=min%60,ap=h>=12?'pm':'am';h=h%12||12;return h+':'+pad(m)+' '+ap}
-function tramo(b){const a=E.ajustes,s=a.inicio+(b?a.b1+a.descanso:0);return [s,s+(b?a.b2:a.b1)]}
-function cuando(sem,bl){const d=deClave(sem),t=tramo(bl.b);return [new Date(d.getFullYear(),d.getMonth(),d.getDate()+bl.dia,0,t[0]).getTime(),new Date(d.getFullYear(),d.getMonth(),d.getDate()+bl.dia,0,t[1]).getTime()]}
+const NB=()=>E.ajustes.nb;
+function tramo(b){const a=E.ajustes;let s=a.inicio;if(b>0)s+=a.b1+a.descanso+(b-1)*(a.b2+a.descanso);return [s,s+(b?a.b2:a.b1)]}
+function tramoB(bl){return bl&&Number.isFinite(bl.ini)?[bl.ini,bl.ini+(bl.dur||E.ajustes.b2)]:tramo(bl.b)}
+const porInicio=(x,y)=>x.dia-y.dia||tramoB(x)[0]-tramoB(y)[0];
+function cuando(sem,bl){const d=deClave(sem),t=tramoB(bl);return [new Date(d.getFullYear(),d.getMonth(),d.getDate()+bl.dia,0,t[0]).getTime(),new Date(d.getFullYear(),d.getMonth(),d.getDate()+bl.dia,0,t[1]).getTime()]}
 const proy=id=>E&&id?E.proyectos.find(p=>p.id===id):null;
 const nombre=id=>{if(!id)return 'Libre';const p=proy(id);return p?p.nombre:'Proyecto quitado'};
 const color=id=>{const p=proy(id);return p?COL[p.color%COL.length]:'#cfcfcf'};
@@ -331,12 +337,13 @@ function generarPlan(ids,dias,porDia){
       cur[el]-=suma;quedan[el]--;dia.push(ids[el])}
     dia.sort((a,b)=>ids.indexOf(a)-ids.indexOf(b));out.push(dia)}
   return out}
-function planVigente(ref){const ids=ordenEf(ref),f=ids.join(',');if(E.plan&&E.plan.firma===f&&Array.isArray(E.plan.dias)&&E.plan.dias.length===5)return E.plan.dias;return generarPlan(ids)}
-function planPesado(ref){return generarPlan(ordenEf(ref).slice(0,3),5,1).map(d=>[d[0]||'',''])}
-function semanaNueva(k){const dias=planVigente(deClave(k)),bloques=[];for(let d=0;d<5;d++)for(let b=0;b<2;b++)bloques.push({id:d+'-'+b,dia:d,b,p:(dias[d]&&dias[d][b])||'',e:'pend'});return {semana:k,bloques,movs:[],pesada:false,actualizado:0}}
+const firmaPlan=ids=>ids.join(',')+'|'+NB();
+function planVigente(ref){const ids=ordenEf(ref),f=firmaPlan(ids);if(E.plan&&(E.plan.firma===f||NB()===2&&E.plan.firma===ids.join(','))&&Array.isArray(E.plan.dias)&&E.plan.dias.length===5)return E.plan.dias;return generarPlan(ids,5,NB())}
+function planPesado(ref){return generarPlan(ordenEf(ref).slice(0,3),5,1).map(d=>{const r=[d[0]||''];for(let b=1;b<NB();b++)r.push('');return r})}
+function semanaNueva(k){const dias=planVigente(deClave(k)),bloques=[];for(let d=0;d<5;d++)for(let b=0;b<NB();b++)bloques.push({id:d+'-'+b,dia:d,b,p:(dias[d]&&dias[d][b])||'',e:'pend'});return {semana:k,bloques,movs:[],pesada:false,actualizado:0}}
 
 function normalizarE(e){
-  const base={inicio:1080,b1:90,descanso:15,b2:75,cierre:15},lim={inicio:[0,1380],b1:[15,240],descanso:[0,60],b2:[15,240],cierre:[0,60]};
+  const base={inicio:1080,b1:90,descanso:15,b2:75,cierre:15,nb:2},lim={inicio:[0,1380],b1:[15,240],descanso:[0,60],b2:[15,240],cierre:[0,60],nb:[2,4]};
   const a=e.ajustes&&typeof e.ajustes==='object'?e.ajustes:{};e.ajustes={};
   for(const k in base){const v=Math.round(Number(a[k]));e.ajustes[k]=Number.isFinite(v)?Math.min(lim[k][1],Math.max(lim[k][0],v)):base[k]}
   const vistos=new Set(),ok=x=>/^[\w-]{1,40}$/.test(String(x||'')),lista=x=>Array.isArray(x)?x:x&&typeof x==='object'?Object.values(x):[];
@@ -348,17 +355,20 @@ function normalizarE(e){
     if(esFecha(p.limite))o.limite=p.limite;return o});
   e.espera=lista(e.espera).filter(x=>x&&x.t).slice(0,100).map((x,i)=>({id:ok(x.id)?String(x.id):'i'+i+Math.random().toString(36).slice(2,6),t:String(x.t).slice(0,200),f:esFecha(x.f)?x.f:clave(new Date())}));
   if(!e.plan||typeof e.plan.firma!=='string'||!lista(e.plan.dias).length)e.plan=null;
-  else e.plan={firma:e.plan.firma,dias:lista(e.plan.dias).slice(0,5).map(d=>lista(d).slice(0,2).map(String))};
+  else e.plan={firma:e.plan.firma,dias:lista(e.plan.dias).slice(0,5).map(d=>lista(d).slice(0,4).map(String))};
   e.v=1;e.actualizado=Number(e.actualizado)||0}
 function normalizarS(s){
   s.semana=esFecha(s.semana)?s.semana:semKey;s.pesada=!!s.pesada;
   const vistos=new Set(),bl=[],lista=x=>Array.isArray(x)?x:x&&typeof x==='object'?Object.values(x):[];
-  for(const b of lista(s.bloques)){if(!b||!Number.isInteger(b.dia)||b.dia<0||b.dia>4||(b.b!==0&&b.b!==1))continue;const id=b.dia+'-'+b.b;if(vistos.has(id))continue;vistos.add(id);
+  for(const b of lista(s.bloques)){if(!b||!Number.isInteger(b.dia)||b.dia<0||b.dia>4||!Number.isInteger(b.b)||b.b<0||b.b>40)continue;
+    const extra=!!b.x&&/^x[0-4]-\d{1,2}$/.test(String(b.id||''))&&Number.isFinite(b.ini)&&b.ini>=0&&b.ini<1440;if(!extra&&b.b>3)continue;
+    const id=extra?String(b.id):b.dia+'-'+b.b;if(vistos.has(id))continue;vistos.add(id);
     const o={id,dia:b.dia,b:b.b,p:String(b.p||'').slice(0,40),e:['pend','hecho','avance','no'].includes(b.e)?b.e:'pend'};
+    if(extra){o.x=true;o.ini=Math.round(b.ini);o.dur=Math.min(240,Math.max(15,Math.round(Number(b.dur)||75)))}
     for(const k of ['paso','rescateEn','rescateDe','desplazado'])if(typeof b[k]==='string')o[k]=b[k].slice(0,40);
     if(b.cerro)o.cerro=true;if(b.dl)o.dl=true;if(Number.isFinite(b.t))o.t=b.t;bl.push(o)}
-  if(E){const dias=s.pesada?planPesado(deClave(s.semana)):planVigente(deClave(s.semana));for(let d=0;d<5;d++)for(let b=0;b<2;b++)if(!vistos.has(d+'-'+b))bl.push({id:d+'-'+b,dia:d,b,p:(dias[d]&&dias[d][b])||'',e:'pend'})}
-  bl.sort((a,b)=>a.dia-b.dia||a.b-b.b);s.bloques=bl;
+  if(E){const dias=s.pesada?planPesado(deClave(s.semana)):planVigente(deClave(s.semana));const ahora=Date.now();for(let d=0;d<5;d++)for(let b=0;b<NB();b++)if(!vistos.has(d+'-'+b)){const o={id:d+'-'+b,dia:d,b,p:'',e:'pend'};if(b<2||cuando(s.semana,o)[0]>ahora)o.p=(dias[d]&&dias[d][b])||'';bl.push(o)}}
+  bl.sort((a,b)=>E?porInicio(a,b):a.dia-b.dia||a.b-b.b);s.bloques=bl;
   s.movs=lista(s.movs).filter(m=>m&&typeof m.txt==='string').slice(0,20).map(m=>({t:Number(m.t)||0,txt:m.txt.slice(0,240)}));
   s.actualizado=Number(s.actualizado)||0}
 
@@ -384,7 +394,7 @@ function marcar(id,e){
   revertir(bl);
   bl.e=e;bl.t=Date.now();
   let msg='',lista=null;
-  if(e==='no'){const t=rescatar(bl);msg=t?'Moví '+nombre(bl.p)+' al '+DIAS[t.dia].toLowerCase()+' a las '+hora(tramo(t.b)[0])+'. '+nombre(t.desplazado)+' pasa a la próxima semana.':nombre(bl.p)+' ya no tenía hueco esta semana; su paso te espera la próxima vez.'}
+  if(e==='no'){const t=rescatar(bl);msg=t?'Moví '+nombre(bl.p)+' al '+DIAS[t.dia].toLowerCase()+' a las '+hora(tramoB(t)[0])+'. '+nombre(t.desplazado)+' pasa a la próxima semana.':nombre(bl.p)+' ya no tenía hueco esta semana; su paso te espera la próxima vez.'}
   else{const p=proy(bl.p),paso=(previo&&p&&p.pasos.find(s=>s.id===previo))||visto||(p&&p.pasos.find(s=>!s.f))||null;
     if(paso){bl.paso=paso.id;if(e==='hecho'){paso.f=clave(new Date());bl.cerro=true;if(paso.lista)lista={p:bl.p,tipo:paso.lista}}}
     if(e==='hecho'){const sig=p&&p.pasos.find(s=>!s.f);msg=sig?'¡Listo! Lo que sigue en '+p.nombre+': '+sig.t:'¡Listo! '+nombre(bl.p)+' ya no tiene pasos pendientes; agrega el siguiente en Prioridades.'}
@@ -402,7 +412,7 @@ function rescatar(bl){
   if(!c.length)return null;
   c.sort((a,b)=>rangoEf(b.p)-rangoEf(a.p)||b.dia-a.dia||b.b-a.b);
   const t=c[0];t.desplazado=t.p;t.p=bl.p;t.rescateDe=bl.id;bl.rescateEn=t.id;
-  movimiento(nombre(bl.p)+' del '+DIAS[bl.dia].toLowerCase()+' se movió al '+DIAS[t.dia].toLowerCase()+' a las '+hora(tramo(t.b)[0])+', en lugar de '+nombre(t.desplazado)+'.');
+  movimiento(nombre(bl.p)+' del '+DIAS[bl.dia].toLowerCase()+' se movió al '+DIAS[t.dia].toLowerCase()+' a las '+hora(tramoB(t)[0])+', en lugar de '+nombre(t.desplazado)+'.');
   return t}
 function ningunoHecho(){if(!listo())return;const now=Date.now(),pm=S.bloques.filter(b=>b.e==='pend'&&proy(b.p)&&cuando(S.semana,b)[1]<=now).sort((a,b)=>rangoEf(a.p)-rangoEf(b.p));if(!pm.length)return;guardar();let mov=0;
   for(const bl of pm){revertir(bl);bl.e='no';bl.t=now;if(rescatar(bl))mov++}
@@ -411,14 +421,14 @@ function hoyNoPuedo(){if(!listo())return;const d=diaIdx(new Date());if(d>4)retur
   for(const bl of hoyB){revertir(bl);bl.e='no';bl.dl=true;bl.t=now}
   for(const bl of hoyB)if(rescatar(bl))mov++;
   persistir();render();toast('Listo, hoy descansas.'+(mov?' Moví '+plural(mov,'bloque','bloques')+' a otros días de esta semana.':' Esta semana ya no hay huecos; sus pasos te esperan la próxima.'),true)}
-function togglePesada(){if(!listo())return;guardar();S.pesada=!S.pesada;reacomodar();forzarS=true;persistir();render();toast(S.pesada?'Semana pesada: de aquí al viernes, 1 bloque al día con lo más urgente.':'Listo, regresaste a 2 bloques al día.',true)}
+function togglePesada(){if(!listo())return;guardar();S.pesada=!S.pesada;reacomodar();forzarS=true;persistir();render();toast(S.pesada?'Semana pesada: de aquí al viernes, 1 bloque al día con lo más urgente.':'Listo, regresaste a '+NB()+' bloques al día.',true)}
 function desmarcar(id){if(!listo())return;const bl=S.bloques.find(b=>b.id===id);if(!bl||bl.e==='pend')return;guardar();revertir(bl);persistir();render();toast('Lo dejé sin marcar.',true)}
 function guardar(){if(E&&S){hist.push({E:clon(E),S:clon(S)});if(hist.length>25)hist.shift()}}
 function deshacer(){const h=hist.pop();if(!h)return;E=h.E;S=h.S;forzarS=true;persistir();cerrarModal();render();toast('Listo, lo regresé como estaba.')}
 
 /* Prioridades */
-function cambiarPrioridades(fn,msg){if(!listo())return false;guardar();fn();const ids=ordenEf();E.plan={firma:ids.join(','),dias:generarPlan(ids)};const n=reacomodar();forzarS=true;persistir();render();toast(msg+(n?' Reacomodé lo que queda de la semana.':''),true);return true}
-function reacomodar(){let n=0;const now=Date.now(),dias=S.pesada?planPesado():planVigente(),orden=ordenEf(),movible=bl=>bl.e==='pend'&&cuando(S.semana,bl)[0]>now;
+function cambiarPrioridades(fn,msg){if(!listo())return false;guardar();fn();const ids=ordenEf();E.plan={firma:firmaPlan(ids),dias:generarPlan(ids,5,NB())};const n=reacomodar();forzarS=true;persistir();render();toast(msg+(n?' Reacomodé lo que queda de la semana.':''),true);return true}
+function reacomodar(){if(!S.pesada)return planRestante();let n=0;const now=Date.now(),dias=S.pesada?planPesado():planVigente(),orden=ordenEf(),movible=bl=>bl.e==='pend'&&cuando(S.semana,bl)[0]>now;
   for(let d=0;d<5;d++){
     const del=S.bloques.filter(b=>b.dia===d).sort((a,b)=>a.b-b.b),plan=dias[d]||[],usados=del.filter(b=>!movible(b)).map(b=>b.p).filter(Boolean);
     for(const bl of del){if(!movible(bl))continue;let nuevo=plan[bl.b];if(typeof nuevo!=='string')continue;
@@ -427,6 +437,53 @@ function reacomodar(){let n=0;const now=Date.now(),dias=S.pesada?planPesado():pl
       if(bl.p!==nuevo){bl.p=nuevo;n++}
       if(nuevo)usados.push(nuevo)}}
   return n}
+/* Reparte de nuevo los bloques que aún no empiezan: cuenta lo que cada prioridad ya
+   trabajó esta semana y le da a lo más urgente lo que le falta (mínimo 1 bloque cada una). */
+function planRestante(){const now=Date.now(),ids=ordenEf(),n=ids.length,idx=id=>ids.indexOf(id);
+  const mov=S.bloques.filter(bl=>!bl.x&&bl.e==='pend'&&cuando(S.semana,bl)[0]>now).sort((a,b)=>cuando(S.semana,a)[0]-cuando(S.semana,b)[0]);
+  if(!mov.length)return 0;
+  const fijos=S.bloques.filter(bl=>!mov.includes(bl)&&bl.p&&bl.e!=='no'),asig=new Map();
+  if(n){const w=ids.map((_,i)=>n-i),usados=ids.map(id=>fijos.filter(b=>b.p===id).length);
+    const cupo=ids.map(id=>new Set(mov.filter(b=>!fijos.some(f=>f.dia===b.dia&&f.p===id)).map(b=>b.dia)).size),nuevo=ids.map(()=>0);
+    let R=mov.length;
+    for(let i=0;i<n&&R>0;i++)if(!usados[i]&&cupo[i]>0){nuevo[i]=1;R--}
+    while(R>0){let m=-1,q=-1;for(let i=0;i<n;i++){if(nuevo[i]>=cupo[i])continue;const v=w[i]/(usados[i]+nuevo[i]+1);if(v>q+1e-9){q=v;m=i}}if(m<0)break;nuevo[m]++;R--}
+    const tot=nuevo.reduce((a,b)=>a+b,0)||1,cur=ids.map(()=>0),quedan=nuevo.slice();
+    for(const bl of mov){for(let i=0;i<n;i++)cur[i]+=nuevo[i];
+      const enDia=id=>fijos.some(f=>f.dia===bl.dia&&f.p===id)||mov.some(o=>o.dia===bl.dia&&asig.get(o)===id);
+      let el=-1;for(const evitar of [true,false]){for(let i=0;i<n;i++){if(quedan[i]<=0)continue;if(evitar&&enDia(ids[i]))continue;if(el<0||cur[i]>cur[el])el=i}if(el>=0)break}
+      if(el<0){asig.set(bl,'');continue}cur[el]-=tot;quedan[el]--;asig.set(bl,ids[el])}
+    for(let d=0;d<5;d++){const del=mov.filter(b=>b.dia===d),ps=del.map(b=>asig.get(b)).sort((a,b)=>(a?idx(a):1e9)-(b?idx(b):1e9));del.forEach((b,k)=>asig.set(b,ps[k]))}}
+  let c=0;for(const bl of mov){const nu=asig.get(bl)||'';
+    if(bl.rescateDe){const f=S.bloques.find(x=>x.id===bl.rescateDe);if(f)delete f.rescateEn;delete bl.rescateDe;delete bl.desplazado}
+    if(bl.p!==nu){bl.p=nu;c++}}
+  return c}
+/* Bloques por día y descanso */
+function ajustarBloques(){const now=Date.now(),nb=NB();
+  S.bloques=S.bloques.filter(bl=>{if(bl.x||bl.b<nb||bl.e!=='pend'||cuando(S.semana,bl)[0]<=now)return true;
+    if(bl.rescateDe){const f=S.bloques.find(x=>x.id===bl.rescateDe);if(f)delete f.rescateEn}return false});
+  for(let d=0;d<5;d++)for(let b=0;b<nb;b++)if(!S.bloques.some(x=>!x.x&&x.dia===d&&x.b===b))S.bloques.push({id:d+'-'+b,dia:d,b,p:'',e:'pend'});
+  S.bloques.sort(porInicio)}
+function cambiarAjuste(k,v){const n=Number(v);if(!Number.isFinite(n)||!listo()||E.ajustes[k]===n)return;guardar();E.ajustes[k]=n;let m=0;
+  if(k==='nb'){ajustarBloques();const ids=ordenEf();E.plan={firma:firmaPlan(ids),dias:generarPlan(ids,5,NB())};m=reacomodar();forzarS=true}
+  persistir();render();
+  toast(k==='nb'?'Listo: ahora son '+n+' bloques al día y terminas a las '+hora(tramo(n-1)[1])+'.'+(m?' Repartí lo que queda de la semana.':''):n?'Listo: '+n+' minutos de descanso entre bloques. Terminas a las '+hora(tramo(NB()-1)[1])+'.':'Listo: sin descanso, un bloque tras otro. Terminas a las '+hora(tramo(NB()-1)[1])+'.',true)}
+/* Bloque extra: cuando traes energía y quieres seguir */
+function sugerenciasExtra(d){const ids=ordenEf(),n=ids.length,hoy=S.bloques.filter(b=>b.dia===d&&b.p&&b.e!=='no').map(b=>b.p);
+  const cnt=id=>S.bloques.filter(b=>b.p===id&&b.e!=='no').length;
+  return ids.map((id,i)=>({id,v:(n-i)/(cnt(id)+1)-(hoy.includes(id)?100:0)})).sort((a,b)=>b.v-a.v).map(x=>x.id)}
+function horaExtra(d){const now=new Date(),nm=now.getHours()*60+now.getMinutes(),hoy=S.bloques.filter(b=>b.dia===d),fin=hoy.length?Math.max(...hoy.map(b=>tramoB(b)[1])):0;
+  return fin>nm?fin+E.ajustes.descanso:Math.ceil(nm/5)*5}
+function abrirExtra(){if(!listo())return;const d=diaIdx(new Date());if(d>4)return;const ini=horaExtra(d),dur=E.ajustes.b2;
+  if(ini+dur>1440){toast('Ya es muy tarde para otro bloque hoy. Descansa: mañana sigues.');return}
+  const ps=sugerenciasExtra(d);if(!ps.length)return;
+  modal('<h3>Un bloque más</h3><p class="sub">'+hora(ini)+' a '+hora(ini+dur)+'. Te sugiero lo que va más atrasado esta semana.</p><div class="opciones">'+ps.map((id,i)=>'<button class="btn '+(i?'suave':'primario')+'" data-a="extra-ok" data-p="'+esc(id)+'" style="--c:'+color(id)+'">'+(i?'':'Sugerido: ')+esc(nombre(id))+'</button>').join('')+'</div><div class="fila"><button class="btn suave" data-a="cerrar">Cancelar</button></div>')}
+function crearExtra(pid){if(!listo()||!proy(pid))return;const d=diaIdx(new Date());if(d>4)return;const ini=horaExtra(d),dur=E.ajustes.b2;if(ini+dur>1440)return;
+  guardar();let k=0;while(S.bloques.some(b=>b.id==='x'+d+'-'+k))k++;
+  S.bloques.push({id:'x'+d+'-'+k,dia:d,b:10+k,x:true,ini,dur,p:pid,e:'pend'});S.bloques.sort(porInicio);
+  movimiento('Bloque extra el '+DIAS[d].toLowerCase()+': '+nombre(pid)+' a las '+hora(ini)+'.');
+  const x=proyeccion()['x'+d+'-'+k]||{};forzarS=true;persistir();render();
+  toast('Va: '+nombre(pid)+' a las '+hora(ini)+(x.paso?'. Paso: '+x.paso.t:'.'),true)}
 function mover(pid,d){const i=E.proyectos.findIndex(p=>p.id===pid),j=i+d;if(i<0||j<0||j>=E.proyectos.length)return;cambiarPrioridades(()=>{const a=E.proyectos,x=a[i];a[i]=a[j];a[j]=x},nombre(pid)+' quedó en el lugar '+(j+1)+'.')}
 function crearPrioridad(t,msg,antes){const id='p'+Date.now().toString(36),usados=E.proyectos.map(p=>p.color);let c=0;while(usados.includes(c)&&c<COL.length-1)c++;
   const ok=cambiarPrioridades(()=>{if(antes)antes();E.proyectos.push({id,nombre:t,detalle:'',color:c,pasos:[{id:id+'-a',t:'Define qué quieres lograr con esto y escribe los primeros pasos.',f:null,lista:'pasos'}],ideas:[]})},msg);
@@ -616,21 +673,21 @@ function renderHoy(){
   if(pm.length)h+='<section class="faltan" aria-label="Bloques sin marcar"><h3>'+(pm.length===1?'Te falta marcar 1 bloque':'Te faltan de marcar '+pm.length+' bloques')+'</h3><div class="fila"><p class="sub">¿Cómo te fue? Si no lo hiciste, yo lo reacomodo.</p>'+(pm.length>1?'<button class="btn suave" data-a="ninguno">No hice ninguno</button>':'')+'</div>'+pm.map(bl=>filaMarcar(bl,pr)).join('')+'</section>';
   if(S.pesada)h+='<p class="aviso">Semana pesada: 1 bloque al día con lo más urgente.</p>';
   const hoyPend=d<=4&&S.bloques.some(b=>b.dia===d&&b.e==='pend'&&proy(b.p)&&cuando(S.semana,b)[1]>now);
-  const extras='<div class="extras">'+(hoyPend?'<button class="btn suave" data-a="hoy-no">Hoy no puedo</button>':'')+'<button class="btn suave" data-a="anotar-idea">'+ICO.mas+'Anotar idea</button></div>';
+  const extras='<div class="extras">'+(d<=4&&E.proyectos.length?'<button class="btn suave" data-a="extra">'+ICO.mas+'Un bloque más</button>':'')+(hoyPend?'<button class="btn suave" data-a="hoy-no">Hoy no puedo</button>':'')+'<button class="btn suave" data-a="anotar-idea">'+ICO.mas+'Anotar idea</button></div>';
   if(!E.proyectos.length)h+='<article class="foco neutro"><p class="estado">Sin prioridades</p><h2>Agrega tu primera prioridad</h2><p class="sub">Escribe en qué quieres trabajar y la app arma tu semana.</p><div class="fila"><button class="btn primario" data-a="tab" data-v="prioridades">Ir a Prioridades</button></div></article>'+extras;
   else if(d>4)h+=tarjetaFinde(pr)+extras;
-  else{const hoyB=S.bloques.filter(b=>b.dia===d);h+=tarjetaFoco(hoyB,pr,now)+extras+lineaDia(hoyB,pr,now)}
+  else{const hoyB=S.bloques.filter(b=>b.dia===d).sort(porInicio);h+=tarjetaFoco(hoyB,pr,now)+extras+lineaDia(hoyB,pr,now)}
   $('#v-hoy').innerHTML=h}
-function filaMarcar(bl,pr){const x=pr[bl.id]||{};return '<div class="pm" style="--c:'+color(bl.p)+'"><div><b class="mk">'+esc(nombre(bl.p))+'</b> <span class="sub">· '+DIAS[bl.dia]+' '+hora(tramo(bl.b)[0])+'</span>'+(x.paso?'<div class="sub">'+esc(x.paso.t)+'</div>':'')+'</div><div class="acciones">'+botones(bl.id)+'</div></div>'}
+function filaMarcar(bl,pr){const x=pr[bl.id]||{};return '<div class="pm" style="--c:'+color(bl.p)+'"><div><b class="mk">'+esc(nombre(bl.p))+'</b> <span class="sub">· '+DIAS[bl.dia]+' '+hora(tramoB(bl)[0])+'</span>'+(x.paso?'<div class="sub">'+esc(x.paso.t)+'</div>':'')+'</div><div class="acciones">'+botones(bl.id)+'</div></div>'}
 function tarjetaFoco(hoyB,pr,now){
   const foco=hoyB.find(b=>b.e==='pend'&&proy(b.p)&&cuando(S.semana,b)[1]>now);
   if(!foco)return tarjetaCierre(hoyB,pr);
-  const c=cuando(S.semana,foco),ini=c[0],fin=c[1],t=tramo(foco.b),x=pr[foco.id]||{},enCurso=ini<=now,ant=hoyB.find(b=>b.b<foco.b),sig=hoyB.find(b=>b.b>foco.b&&b.p),v=textoVence(proy(foco.p));
+  const c=cuando(S.semana,foco),ini=c[0],fin=c[1],t=tramoB(foco),x=pr[foco.id]||{},enCurso=ini<=now,k=hoyB.indexOf(foco),ant=k>0?hoyB[k-1]:null,sig=hoyB.slice(k+1).find(b=>b.p),v=textoVence(proy(foco.p));
   let est;
   if(enCurso)est='<span class="vivo" aria-hidden="true"></span>Ahora · '+hora(t[0])+' a '+hora(t[1])+' · quedan '+dura(fin-now);
   else if(ant&&cuando(S.semana,ant)[1]<=now)est='Descanso · vuelves a las '+hora(t[0])+' (en '+dura(ini-now)+')';
   else est='Hoy a las '+hora(t[0])+' · empieza en '+dura(ini-now);
-  return '<article class="foco" style="--c:'+color(foco.p)+'"><p class="estado">'+est+'</p>'+(enCurso?'<div class="barra" aria-hidden="true"><i style="width:'+Math.min(100,(now-ini)/(fin-ini)*100).toFixed(1)+'%"></i></div>':'')+'<h2>'+esc(nombre(foco.p))+'</h2><p class="paso"><small>'+(x.paso?'Paso '+x.num+' de '+x.total:'Sin pasos pendientes')+'</small>'+(x.paso?esc(x.paso.t):'Agrega lo que sigue en Prioridades.')+'</p><div class="acciones">'+botones(foco.id)+'</div>'+(v&&v.u?'<p class="sig">Fecha límite: '+fechaCorta(proy(foco.p).limite)+' · '+esc(v.t)+'</p>':'')+(sig?'<p class="sig">Después: '+esc(nombre(sig.p))+' a las '+hora(tramo(sig.b)[0])+'</p>':'')+'</article>'}
+  return '<article class="foco" style="--c:'+color(foco.p)+'"><p class="estado">'+est+'</p>'+(enCurso?'<div class="barra" aria-hidden="true"><i style="width:'+Math.min(100,(now-ini)/(fin-ini)*100).toFixed(1)+'%"></i></div>':'')+'<h2>'+esc(nombre(foco.p))+'</h2><p class="paso"><small>'+(x.paso?'Paso '+x.num+' de '+x.total:'Sin pasos pendientes')+'</small>'+(x.paso?esc(x.paso.t):'Agrega lo que sigue en Prioridades.')+'</p><div class="acciones">'+botones(foco.id)+'</div>'+(v&&v.u?'<p class="sig">Fecha límite: '+fechaCorta(proy(foco.p).limite)+' · '+esc(v.t)+'</p>':'')+(sig?'<p class="sig">Después: '+esc(nombre(sig.p))+' a las '+hora(tramoB(sig)[0])+'</p>':'')+'</article>'}
 function manana(pr){const d=diaIdx(new Date());
   if(d<4){const bl=S.bloques.find(b=>b.dia===d+1&&b.b===0);if(!bl||!proy(bl.p))return null;return {p:bl.p,b:0,paso:(pr[bl.id]||{}).paso}}
   const l=deClave(S.semana),sig=new Date(l.getFullYear(),l.getMonth(),l.getDate()+7),dias=planVigente(sig),p=dias[0]&&dias[0][0];if(!p)return null;const pj=proy(p);return {p,b:0,paso:pj?pj.pasos.find(s=>!s.f):null,lunes:true}}
@@ -640,29 +697,33 @@ function tarjetaCierre(hoyB,pr){const bs=hoyB.filter(b=>b.p),c=e=>bs.filter(b=>b
   return '<article class="foco neutro"><p class="estado">Cierre del día</p><h2>'+tit+'</h2>'+(libre?'<p class="sub">Tus bloques de hoy se fueron a otros días de la semana.</p>':'<ul class="cuenta"><li>'+plural(h,'terminado','terminados')+'</li><li>'+a+' a medias</li><li>'+n+' sin hacer</li></ul>')+lineaManana(manana(pr))+'</article>'}
 function tarjetaFinde(pr){const st=estad();
   return '<article class="foco neutro"><p class="estado">Fin de semana</p><h2>'+st.trab+' de '+st.total+' bloques trabajados</h2><ul class="cuenta"><li>'+plural(st.pasos,'paso terminado','pasos terminados')+'</li><li>'+st.avance+' a medias</li><li>'+st.no+' sin hacer</li></ul>'+lineaManana(manana(pr))+'<p class="sub">Descansa. El lunes la semana se arma sola con tus prioridades.</p></article>'}
-function lineaDia(hoyB,pr,now){const a=E.ajustes,t0=tramo(0),t1=tramo(1);
-  const fila=bl=>{if(!bl)return '';const dur=(bl.b?a.b2:a.b1)+' min';
-    if(!bl.p)return '<li class="pausa">'+horaGrande(tramo(bl.b)[0],dur)+'<div><span class="li-t">Libre</span><span class="li-p">Semana pesada: descansa o estudia.</span></div><span></span></li>';
+function lineaDia(hoyB,pr,now){
+  const fila=bl=>{const t=tramoB(bl),dur=(t[1]-t[0])+' min';
+    if(!bl.p)return '<li class="pausa">'+horaGrande(t[0],dur)+'<div><span class="li-t">Libre</span><span class="li-p">'+(S.pesada?'Semana pesada: descansa o estudia.':'Sin bloque asignado.')+'</span></div><span></span></li>';
     const x=pr[bl.id]||{},c=cuando(S.semana,bl),ah=bl.e==='pend'&&c[0]<=now&&now<c[1],et=etiqueta(bl);
-    const pill=bl.e==='hecho'?'<span class="pill hecho">Terminado</span>':et?'<span class="pill">'+et+'</span>':ah?'<span class="pill ahora">Ahora</span>':c[1]<=now?'<span class="pill">Sin marcar</span>':'<span></span>';
-    return '<li style="--c:'+color(bl.p)+'">'+horaGrande(tramo(bl.b)[0],dur)+'<button class="li-btn" data-a="abrir-bloque" data-id="'+esc(bl.id)+'"><span class="li-t"><span class="mk">'+esc(nombre(bl.p))+'</span></span><span class="li-p">'+(x.paso?'Paso '+x.num+': '+esc(x.paso.t):'Sin paso pendiente')+'</span></button>'+pill+'</li>'};
-  return '<ol class="dia" aria-label="Tu tarde de hoy">'+fila(hoyB.find(b=>b.b===0))+'<li class="pausa">'+horaGrande(t0[1],a.descanso+' min')+'<div><span class="li-t">Descanso</span><span class="li-p">Levántate, toma agua, nada de redes.</span></div><span></span></li>'+fila(hoyB.find(b=>b.b===1))+'<li class="pausa">'+horaGrande(t1[1])+'<div><span class="li-t">Cierre del día</span><span class="li-p">Lo hace la app: te dice qué lograste y con qué empiezas mañana.</span></div><span></span></li></ol>'}
+    const pill=bl.e==='hecho'?'<span class="pill hecho">Terminado</span>':et?'<span class="pill">'+et+'</span>':ah?'<span class="pill ahora">Ahora</span>':c[1]<=now?'<span class="pill">Sin marcar</span>':bl.x?'<span class="pill">Extra</span>':'<span></span>';
+    return '<li style="--c:'+color(bl.p)+'">'+horaGrande(t[0],dur)+'<button class="li-btn" data-a="abrir-bloque" data-id="'+esc(bl.id)+'"><span class="li-t"><span class="mk">'+esc(nombre(bl.p))+'</span></span><span class="li-p">'+(x.paso?'Paso '+x.num+': '+esc(x.paso.t):'Sin paso pendiente')+'</span></button>'+pill+'</li>'};
+  let h='',prev=null;
+  for(const bl of hoyB){const t=tramoB(bl);if(prev!==null&&t[0]>prev)h+='<li class="pausa">'+horaGrande(prev,(t[0]-prev)+' min')+'<div><span class="li-t">Descanso</span><span class="li-p">Levántate, toma agua, nada de redes.</span></div><span></span></li>';h+=fila(bl);prev=Math.max(prev||0,t[1])}
+  if(prev!==null)h+='<li class="pausa">'+horaGrande(prev)+'<div><span class="li-t">Cierre del día</span><span class="li-p">Lo hace la app: te dice qué lograste y con qué empiezas mañana.</span></div><span></span></li>';
+  return '<ol class="dia" aria-label="Tu tarde de hoy">'+h+'</ol>'}
 function renderSemana(){
   const pr=proyeccion(),now=Date.now(),hoyD=diaIdx(new Date()),st=estad(),lun=deClave(S.semana);
-  let g='<div class="ch"></div><div class="ch">'+hora(tramo(0)[0])+'</div><div class="ch">'+hora(tramo(1)[0])+'</div>';
+  const nb=Math.max(NB(),...S.bloques.filter(b=>!b.x).map(b=>b.b+1)),hayX=S.bloques.some(b=>b.x);let g='<div class="ch"></div>';for(let b=0;b<nb;b++)g+='<div class="ch">'+hora(tramo(b)[0])+'</div>';if(hayX)g+='<div class="ch">Extra</div>';
   for(let d=0;d<5;d++){const f=new Date(lun.getFullYear(),lun.getMonth(),lun.getDate()+d);
     g+='<div class="dl'+(d===hoyD?' hoy':'')+'">'+DIAS[d].slice(0,3)+'<small>'+f.getDate()+'</small></div>';
-    for(let b=0;b<2;b++){const bl=S.bloques.find(x=>x.dia===d&&x.b===b);g+=bl?celda(bl,pr,now):'<div></div>'}}
+    for(let b=0;b<nb;b++){const bl=S.bloques.find(x=>!x.x&&x.dia===d&&x.b===b);g+=bl?celda(bl,pr,now):'<div></div>'}
+    if(hayX){const xs=S.bloques.filter(x=>x.x&&x.dia===d);g+=xs.length?'<div class="extra-cel">'+xs.map(x=>celda(x,pr,now)).join('')+'</div>':'<div></div>'}}
   const movs=S.movs.slice(0,6);
   const porP=E.proyectos.map(p=>{const bs=S.bloques.filter(b=>b.p===p.id),ok=bs.filter(b=>b.e==='hecho'||b.e==='avance').length;return '<li style="--c:'+COL[p.color%COL.length]+'"><span><b class="mk">'+esc(p.nombre)+'</b></span><span class="sub">'+(bs.length?ok+' de '+bs.length:'Sin bloque esta semana')+'</span><div class="barra"><i style="width:'+(bs.length?Math.round(ok/bs.length*100):0)+'%"></i></div></li>'}).join('');
   $('#v-semana').innerHTML='<div class="sem-cab"><h2>Semana del '+rangoSemana(S.semana)+'</h2><p class="pct">'+Math.round(st.trab/Math.max(1,st.total)*100)+'%<small>cumplido</small></p></div>'
-    +'<div class="pesada"><p>'+(S.pesada?'<b>Semana pesada.</b> 1 bloque al día con tus 3 prioridades más urgentes.':'¿Semana de exámenes? Deja 1 bloque al día solo con lo más urgente.')+'</p><button class="btn '+(S.pesada?'suave':'primario')+'" data-a="pesada" aria-pressed="'+S.pesada+'">'+(S.pesada?'Volver a 2 bloques':'Semana pesada')+'</button></div>'
-    +'<div class="horario">'+g+'</div><p class="ley"><span><i class="sw hecho"></i>Terminado</span><span><i class="sw avance"></i>Avancé</span><span><i class="sw"></i>Pendiente</span><span><i class="sw no"></i>No se hizo</span></p>'+(movs.length?'<h3 class="h3">Cambios automáticos</h3><ul class="movs">'+movs.map(m=>'<li>'+esc(m.txt)+'</li>').join('')+'</ul>':'')+'<h3 class="h3">Por proyecto</h3><ul class="pp">'+porP+'</ul>'}
+    +'<div class="pesada"><p>'+(S.pesada?'<b>Semana pesada.</b> 1 bloque al día con tus 3 prioridades más urgentes.':'¿Semana de exámenes? Deja 1 bloque al día solo con lo más urgente.')+'</p><button class="btn '+(S.pesada?'suave':'primario')+'" data-a="pesada" aria-pressed="'+S.pesada+'">'+(S.pesada?'Volver a '+NB()+' bloques':'Semana pesada')+'</button></div>'
+    +'<div class="horario" style="grid-template-columns:3.4em repeat('+(nb+(hayX?1:0))+',minmax(0,1fr))">'+g+'</div><p class="ley"><span><i class="sw hecho"></i>Terminado</span><span><i class="sw avance"></i>Avancé</span><span><i class="sw"></i>Pendiente</span><span><i class="sw no"></i>No se hizo</span></p>'+(movs.length?'<h3 class="h3">Cambios automáticos</h3><ul class="movs">'+movs.map(m=>'<li>'+esc(m.txt)+'</li>').join('')+'</ul>':'')+'<h3 class="h3">Por proyecto</h3><ul class="pp">'+porP+'</ul>'}
 function celda(bl,pr,now){
-  if(!bl.p)return '<div class="libre-cel"><b>Libre</b><span>Semana pesada</span></div>';
+  if(!bl.p)return '<div class="libre-cel"><b>Libre</b><span>'+(S.pesada?'Semana pesada':'Sin bloque')+'</span></div>';
   const x=pr[bl.id]||{},c=cuando(S.semana,bl),ah=bl.e==='pend'&&c[0]<=now&&now<c[1],sinM=bl.e==='pend'&&c[1]<=now&&proy(bl.p);
   const et=etiqueta(bl)||(ah?'Ahora':sinM?'Sin marcar':'');
-  return '<button class="celda '+bl.e+(ah?' ahora':'')+'" data-a="abrir-bloque" data-id="'+esc(bl.id)+'" style="--c:'+color(bl.p)+'" aria-label="'+esc(DIAS[bl.dia]+' '+hora(tramo(bl.b)[0])+': '+nombre(bl.p)+(et?', '+et:''))+'"><span class="cn">'+esc(nombre(bl.p))+'</span><span class="cp">'+(x.paso?esc(x.paso.t):'')+'</span>'+(bl.rescateDe?'<span class="tag">Movido aquí</span>':et?'<span class="tag">'+et+'</span>':'')+'</button>'}
+  return '<button class="celda '+bl.e+(ah?' ahora':'')+'" data-a="abrir-bloque" data-id="'+esc(bl.id)+'" style="--c:'+color(bl.p)+'" aria-label="'+esc(DIAS[bl.dia]+' '+hora(tramoB(bl)[0])+': '+nombre(bl.p)+(et?', '+et:''))+'"><span class="cn">'+esc(nombre(bl.p))+'</span><span class="cp">'+(x.paso?esc(x.paso.t):'')+'</span>'+(bl.rescateDe?'<span class="tag">Movido aquí</span>':et?'<span class="tag">'+et+'</span>':'')+'</button>'}
 function bloqueAvisos(){
   let h='<p class="aj-t">Avisos en este dispositivo</p>';
   if(pushEstado==='activo')h+='<p class="sub">Activados: te aviso 5 minutos antes de cada bloque y al cierre si falta marcar, aunque tengas la app cerrada.</p><div class="fila"><button class="btn suave" data-a="push-probar">Probar aviso</button><button class="btn suave" data-a="push-off">Desactivar</button></div>';
@@ -677,10 +738,10 @@ function renderPrioridades(){
   const filas=E.proyectos.map((p,i)=>{const hechos=p.pasos.filter(s=>s.f).length,tot=p.pasos.length,bl=cuenta[p.id]||0,ab=abierto===p.id,pid=esc(p.id),v=textoVence(p);
     return '<li class="prow" style="--c:'+COL[p.color%COL.length]+'"><div class="pcab"><span class="num">'+(i+1)+'</span><button class="pnom" data-a="abrir-proy" data-p="'+pid+'" aria-expanded="'+ab+'"><b><span class="mk">'+esc(p.nombre)+'</span></b><span>'+(tot?(hechos>=tot?'Todos los pasos listos':'Paso '+(hechos+1)+' de '+tot):'Sin pasos')+' · '+(bl?plural(bl,'bloque','bloques')+' por semana':'en espera, sin bloque')+'</span>'+(v?'<span class="vence'+(v.u?' urg':'')+'">'+esc(v.t)+'</span>':'')+'</button><div class="flechas"><button class="ico" data-a="mover" data-p="'+pid+'" data-d="-1"'+(i===0?' disabled':'')+' aria-label="Subir prioridad">'+ICO.arriba+'</button><button class="ico" data-a="mover" data-p="'+pid+'" data-d="1"'+(i===n-1?' disabled':'')+' aria-label="Bajar prioridad">'+ICO.abajo+'</button></div></div><div class="barra" aria-hidden="true"><i style="width:'+(tot?Math.round(hechos/tot*100):0)+'%"></i></div>'+(ab?detalle(p):'')+'</li>'});
   const esp=E.espera.map(x=>'<li><div><div class="et">'+esc(x.t)+'</div><div class="sub">'+hace(x.f)+'</div></div><button class="btn suave chico" data-a="idea-prio" data-i="'+esc(x.id)+'">Hacer prioridad</button><button class="ico" data-a="idea-borrar" data-i="'+esc(x.id)+'" aria-label="Borrar idea">'+ICO.no+'</button></li>').join('');
-  $('#v-prioridades').innerHTML='<h2 class="h2">Tus prioridades</h2><p class="intro">Lo de arriba es lo más urgente y recibe más bloques. Cambia el orden con las flechas y la semana se reacomoda sola. Toca un proyecto para ver sus pasos o ponerle fecha límite.</p><ol class="plist">'+filas.join('')+'</ol>'
+  $('#v-prioridades').innerHTML='<h2 class="h2">Tus prioridades</h2><p class="intro">Lo de arriba es lo más urgente y recibe más bloques. Cambia el orden con las flechas y lo que queda de esta semana se vuelve a repartir solo. Toca un proyecto para ver sus pasos o ponerle fecha límite.</p><ol class="plist">'+filas.join('')+'</ol>'
     +'<div class="nueva"><label for="np-nombre">Nueva prioridad</label><div class="campo"><input id="np-nombre" data-enter="nueva" maxlength="60" placeholder="Ej. Aprender inglés" autocomplete="off">'+botonMic('np-nombre')+'<button class="btn primario" data-a="nueva">Agregar</button></div><p class="sub">Entra al final de la lista; súbela con las flechas si es más urgente.</p></div>'
     +'<section class="espera" aria-label="Ideas en espera"><h3>Ideas en espera</h3><p class="sub">Lo que se te ocurra va aquí sin mover tu plan. Cuando una idea gane fuerza, hazla prioridad.</p><div class="campo"><input id="nueva-idea" data-enter="idea" maxlength="200" placeholder="Ej. Vender fundas personalizadas" autocomplete="off">'+botonMic('nueva-idea')+'<button class="btn" data-a="idea-agregar">Guardar</button></div>'+(esp?'<ul class="elist">'+esp+'</ul>':'<p class="sub">Todavía no hay ideas guardadas.</p>')+'</section>'
-    +'<div class="ajustes"><label for="aj-inicio">Empiezo a trabajar a las</label><select id="aj-inicio">'+opcionesInicio()+'</select><p class="sub">Dos bloques de '+E.ajustes.b1+' y '+E.ajustes.b2+' minutos, con '+E.ajustes.descanso+' de descanso entre ellos.</p><div class="compu">'+bloqueAvisos()+'</div><div class="compu"><p class="aj-t">Tu cuenta</p><p class="sub">'+esc(correo)+'</p><button class="btn suave" data-a="salir">Salir de mi cuenta</button></div></div>'
+    +'<div class="ajustes"><label for="aj-inicio">Empiezo a trabajar a las</label><select id="aj-inicio">'+opcionesInicio()+'</select><label for="aj-nb">Bloques por día</label><select id="aj-nb">'+[2,3,4].map(v=>'<option value="'+v+'"'+(v===NB()?' selected':'')+'>'+v+' bloques</option>').join('')+'</select><label for="aj-desc">Descanso entre bloques</label><select id="aj-desc">'+[0,5,10,15].map(v=>'<option value="'+v+'"'+(v===E.ajustes.descanso?' selected':'')+'>'+(v?v+' minutos':'Sin descanso')+'</option>').join('')+(([0,5,10,15].includes(E.ajustes.descanso))?'':'<option selected value="'+E.ajustes.descanso+'">'+E.ajustes.descanso+' minutos</option>')+'</select><p class="sub">El primer bloque dura '+E.ajustes.b1+' minutos y los demás '+E.ajustes.b2+'. Terminas a las '+hora(tramo(NB()-1)[1])+'. ¿Traes más energía un día? En Hoy toca «Un bloque más».</p><div class="compu">'+bloqueAvisos()+'</div><div class="compu"><p class="aj-t">Tu cuenta</p><p class="sub">'+esc(correo)+'</p><button class="btn suave" data-a="salir">Salir de mi cuenta</button></div></div>'
     +'<p class="guardado">'+(modo==='nube'?'Tus cambios se guardan en tu cuenta: los ves igual en el celular y en la laptop.':'Por ahora tus cambios se guardan solo en este dispositivo.')+'</p>'}
 function detalle(p){const pid=esc(p.id);
   return '<div class="pdet">'+(p.detalle?'<p class="sub">'+esc(p.detalle)+'</p>':'')
@@ -690,7 +751,7 @@ function detalle(p){const pid=esc(p.id);
     +'<div class="limite"><label for="lim-'+pid+'">Fecha límite</label><div class="campo"><input type="date" id="lim-'+pid+'" data-limite="'+pid+'" value="'+esc(p.limite||'')+'">'+(p.limite?'<button class="btn suave" data-a="sin-limite" data-p="'+pid+'">Quitar</button>':'')+'</div><p class="sub">Cuando falten 3 semanas sube 2 lugares; con 1 semana o menos va primero y recibe más bloques.</p></div>'
     +'<button class="quitar" data-a="quitar" data-p="'+pid+'">Quitar de mis prioridades</button></div>'}
 function opcionesInicio(){const v=E.ajustes.inicio;let h='',hay=false;for(let m=900;m<=1230;m+=30){if(m===v)hay=true;h+='<option value="'+m+'"'+(m===v?' selected':'')+'>'+hora(m)+'</option>'}return hay?h:'<option value="'+v+'" selected>'+hora(v)+'</option>'+h}
-function abrirBloque(id){const bl=S&&S.bloques.find(b=>b.id===id);if(!bl||!bl.p)return;const x=proyeccion()[id]||{},t=tramo(bl.b);
+function abrirBloque(id){const bl=S&&S.bloques.find(b=>b.id===id);if(!bl||!bl.p)return;const x=proyeccion()[id]||{},t=tramoB(bl);
   modal('<p class="sub">'+DIAS[bl.dia]+' · '+hora(t[0])+' a '+hora(t[1])+'</p><h3 style="--c:'+color(bl.p)+'"><span class="mk">'+esc(nombre(bl.p))+'</span></h3>'+(x.paso?'<p class="paso"><small>Paso '+x.num+' de '+x.total+'</small>'+esc(x.paso.t)+'</p>':'<p class="sub">Este bloque no tiene paso pendiente.</p>')+(bl.desplazado?'<p class="sub">Aquí iba '+esc(nombre(bl.desplazado))+'; lo cambié para recuperar un bloque que no se hizo.</p>':'')+(proy(bl.p)?'<div class="acciones">'+botones(id)+'</div>':'')+'<div class="fila">'+(bl.e!=='pend'?'<button class="btn suave" data-a="desmarcar" data-id="'+esc(id)+'">Dejar sin marcar</button>':'')+'<button class="btn suave" data-a="cerrar">Cerrar</button></div>')}
 function modal(html){const m=$('#modal');m.innerHTML='<div class="hoja" role="dialog" aria-modal="true">'+html+'</div>';m.hidden=false;const f=m.querySelector('textarea,input')||m.querySelector('button');if(f)f.focus()}
 function cerrarModal(){const m=$('#modal');if(m.hidden)return;if(escuchando&&rec&&(dictDestino==='lista-txt'||dictDestino==='idea-txt')){try{rec.stop()}catch(e){}}m.hidden=true;m.innerHTML=''}
@@ -703,6 +764,8 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(
   else if(a==='desmarcar'){cerrarModal();desmarcar(id)}
   else if(a==='ninguno')ningunoHecho();
   else if(a==='hoy-no')hoyNoPuedo();
+  else if(a==='extra')abrirExtra();
+  else if(a==='extra-ok'){cerrarModal();crearExtra(p)}
   else if(a==='pesada')togglePesada();
   else if(a==='anotar-idea')abrirIdea();
   else if(a==='idea-ok')ideaOk();
@@ -735,7 +798,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(
   else if(a==='login-olvide')olvide()});
 document.addEventListener('submit',ev=>{if(ev.target&&ev.target.id==='f-login'){ev.preventDefault();entrar()}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('#modal').hidden){cerrarModal();return}if(ev.key!=='Enter'||ev.isComposing)return;const t=ev.target;if(!t||!t.dataset||!t.dataset.enter)return;ev.preventDefault();if(t.dataset.enter==='nueva')nuevaPrioridad();else if(t.dataset.enter==='idea')ideaAgregar();else agregarPaso(t.dataset.p)});
-document.addEventListener('change',ev=>{const t=ev.target;if(!t)return;if(t.id==='aj-inicio')cambiarInicio(t.value);else if(t.dataset&&t.dataset.limite)cambiarLimite(t.dataset.limite,t.value)});
+document.addEventListener('change',ev=>{const t=ev.target;if(!t)return;if(t.id==='aj-inicio')cambiarInicio(t.value);else if(t.id==='aj-nb')cambiarAjuste('nb',t.value);else if(t.id==='aj-desc')cambiarAjuste('descanso',t.value);else if(t.dataset&&t.dataset.limite)cambiarLimite(t.dataset.limite,t.value)});
 $('#modal').addEventListener('click',ev=>{if(ev.target.id==='modal')cerrarModal()});
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VISTAS.includes(v)&&v!==vista){vista=v;render()}});
 window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();instalarEvt=ev;if(uid&&E)render()});

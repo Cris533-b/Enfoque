@@ -81,32 +81,49 @@ function generarPlan(ids, dias, porDia) {
 function planVigente(E, lunes) {
   const proyectos = lista(E.proyectos), ids = ordenEf(proyectos, lunes);
   const plan = E.plan && lista(E.plan.dias).map(lista);
-  if (E.plan && E.plan.firma === ids.join(",") && plan && plan.length === 5) return plan;
-  return generarPlan(ids);
+  const nb = bloquesPorDia(E);
+  if (E.plan && (E.plan.firma === ids.join(",") + "|" + nb || (nb === 2 && E.plan.firma === ids.join(","))) && plan && plan.length === 5) return plan;
+  return generarPlan(ids, 5, nb);
 }
 
 // ---------- Qué avisos tocan hoy ----------
+function ajustes(E) {
+  const a = Object.assign({ inicio: 1080, b1: 90, descanso: 15, b2: 75, nb: 2 }, E.ajustes || {});
+  for (const k of ["inicio", "b1", "descanso", "b2", "nb"]) a[k] = Number(a[k]);
+  return a;
+}
+function bloquesPorDia(E) { const n = Math.round(ajustes(E).nb); return Number.isFinite(n) ? Math.min(4, Math.max(2, n)) : 2; }
+// Mismo horario que la app: el primer bloque dura b1, los demás b2, con el descanso entre ellos.
+function tramo(a, b) { let s = a.inicio; if (b > 0) s += a.b1 + a.descanso + (b - 1) * (a.b2 + a.descanso); return [s, s + (b ? a.b2 : a.b1)]; }
 function eventos(E, S, ahora, lunes) {
-  const a = Object.assign({ inicio: 1080, b1: 90, descanso: 15, b2: 75 }, E.ajustes || {});
-  const t0 = Number(a.inicio), t1 = t0 + Number(a.b1) + Number(a.descanso), fin = t1 + Number(a.b2);
+  const a = ajustes(E), nb = bloquesPorDia(E);
   const proyectos = lista(E.proyectos).filter((p) => p && p.id);
   const pj = (id) => proyectos.find((p) => p.id === id);
-  const bloque = (b) => {
-    const x = S && lista(S.bloques).find((y) => y && y.dia === ahora.dia && y.b === b);
-    if (x) return { p: x.p || "", e: x.e || "pend" };
+  let hoy;
+  if (S && lista(S.bloques).length) {
+    hoy = lista(S.bloques).filter((y) => y && y.dia === ahora.dia && Number.isInteger(y.b)).map((y) => {
+      const t = y.x && Number.isFinite(y.ini) ? [y.ini, y.ini + (Number(y.dur) || a.b2)] : tramo(a, y.b);
+      return { k: String(y.id || ahora.dia + "-" + y.b), p: y.p || "", e: y.e || "pend", ini: t[0], fin: t[1] };
+    });
+  } else {
     const dias = planVigente(E, lunes);
-    return { p: (dias[ahora.dia] && dias[ahora.dia][b]) || "", e: "pend" };
-  };
+    hoy = [];
+    for (let b = 0; b < nb; b++) { const t = tramo(a, b); hoy.push({ k: ahora.dia + "-" + b, p: (dias[ahora.dia] && dias[ahora.dia][b]) || "", e: "pend", ini: t[0], fin: t[1] }); }
+  }
+  hoy.sort((x, y) => x.ini - y.ini);
   const paso = (p) => { const s = lista(p.pasos).find((x) => x && x.t && !x.f); return s ? String(s.t).replace(/[.\s]+$/, "") : ""; };
   const vivo = (x) => x.p && x.e === "pend" && pj(x.p);
-  const b0 = bloque(0), b1 = bloque(1), out = [];
-  if (vivo(b0)) { const p = pj(b0.p); out.push({ k: "b0", t: t0 - 5, title: "En 5 min: " + p.nombre, body: hora(t0) + (paso(p) ? " · " + paso(p) : "") }); }
-  if (vivo(b1)) {
-    const p = pj(b1.p);
-    out.push({ k: "b1", t: t1 - 5, title: "En 5 min: " + p.nombre, body: hora(t1) + (paso(p) ? " · " + paso(p) : "") + (vivo(b0) ? ". Y marca cómo te fue con " + pj(b0.p).nombre + "." : "") });
+  const out = [];
+  let previo = null;
+  for (const x of hoy) {
+    if (vivo(x)) {
+      const p = pj(x.p);
+      out.push({ k: "b" + x.k, t: x.ini - 5, title: "En 5 min: " + p.nombre, body: hora(x.ini) + (paso(p) ? " · " + paso(p) : "") + (previo && vivo(previo) ? ". Y marca cómo te fue con " + pj(previo.p).nombre + "." : "") });
+    }
+    if (x.p) previo = x;
   }
-  const sin = [b0, b1].filter(vivo).length;
-  if (sin) out.push({ k: "cierre", t: fin, title: "Cierre del día", body: (sin === 1 ? "Te falta marcar 1 bloque." : "Te faltan de marcar " + sin + " bloques.") + " Toca para marcar cómo te fue." });
+  const sin = hoy.filter(vivo).length, fin = hoy.length ? Math.max(...hoy.map((x) => x.fin)) : 0;
+  if (sin && fin < 1440) out.push({ k: "cierre", t: fin, title: "Cierre del día", body: (sin === 1 ? "Te falta marcar 1 bloque." : "Te faltan de marcar " + sin + " bloques.") + " Toca para marcar cómo te fue." });
   return out;
 }
 
